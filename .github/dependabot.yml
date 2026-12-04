@@ -12,6 +12,29 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    # Versões que ainda não servem; os motivos estão em docs/ci-cd-e-versoes.md (seção Dependências).
+    ignore:
+      # O @nestjs/swagger, o ts-jest e o typescript-eslint limitam a faixa do TypeScript.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      # O ESLint 9+ exige a configuração nova (eslint.config.js); hoje é o .eslintrc.cjs.
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
+      # Os tipos acompanham o Node da execução (22).
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+      # O @nestjs/platform-fastify e o @nestjs/swagger aceitam só até o 10.
+      - dependency-name: '@fastify/static'
+        update-types: [version-update:semver-major]
+      # A partir do 12.6, o Nest traz um path-to-regexp só ESM que o Jest não carrega no Node 22.
+      - dependency-name: '@nestjs/common'
+        versions: ['>=12.6.0']
+      - dependency-name: '@nestjs/core'
+        versions: ['>=12.6.0']
+      - dependency-name: '@nestjs/platform-fastify'
+        versions: ['>=12.6.0']
+      - dependency-name: '@nestjs/testing'
+        versions: ['>=12.6.0']
     groups:
       minor-and-patch:
         update-types: [minor, patch]

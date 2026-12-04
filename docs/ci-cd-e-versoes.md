@@ -76,4 +76,21 @@ Branch da feature → PR (squash) para `develop` → `develop` levada para a `ma
 
 ## Dependências
 
-O Dependabot (`.github/dependabot.yml`) abre PRs de atualização; eles passam pelo mesmo CI.
+O Dependabot (`.github/dependabot.yml`) abre PRs semanais (segundas) para a `develop`; eles passam pelo
+mesmo CI. As atualizações pequenas (minor e patch) vêm juntas num PR; cada versão grande (major) vem num PR
+próprio, e as actions do GitHub vêm uma por PR.
+
+Versões ignoradas, que ainda não servem (reveja quando o motivo mudar):
+
+| Pacote | Ignorado | Por quê |
+| --- | --- | --- |
+| `typescript` | major | o `@nestjs/swagger` (até o 6), o `ts-jest` (até o 6) e o `typescript-eslint` (até o 6.0) limitam a faixa |
+| `eslint` | major | o ESLint 9+ exige a configuração nova (`eslint.config.js`); a do projeto ainda é o `.eslintrc.cjs` |
+| `@types/node` | major | os tipos acompanham o Node da execução (22) |
+| `@fastify/static` | major | o `@nestjs/platform-fastify` e o `@nestjs/swagger` aceitam só até o 10 |
+| `@nestjs/common`, `core`, `platform-fastify` e `testing` | 12.6 em diante | o `@nestjs/platform-fastify` 12.6 traz o `@fastify/middie` 9.3.9, que usa o `path-to-regexp` 9, só ESM. O Node 22 carrega (a API funciona), mas o Jest só carrega ESM pelo `require` no Node 24.9+, e os testes quebram. Libere quando o projeto passar para o Node 24 |
+
+PR do Dependabot com CI verde pode ir para a `develop` (squash). CI vermelho: leia as notas de versão no PR
+antes de decidir; se a atualização precisar de mudança no código, faça a mudança na branch do PR ou feche o PR
+e atualize numa branch própria. Uma versão que não serve entra na tabela acima e no `ignore` do
+`dependabot.yml`.
