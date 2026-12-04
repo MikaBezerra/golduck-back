@@ -1,8 +1,8 @@
 import { buildStatement, reconcile, StatementRow, StatementSource } from '../service/summary-statement.builder.js';
 
 /*
- * Tabela do mês (função pura): divisão da entrada e do compartilhado, colunas das pessoas, detalhes
- * por despesa e por cartão, líquidos iguais aos do resumo e a quebra do líquido de cada pessoa.
+ * Tabela do mês (função pura): entrada e compartilhado só no total, individual e resultado por pessoa
+ * (Entrada − Gastos = Líquido), detalhes por despesa e por cartão e a quebra do líquido de cada pessoa.
  */
 const source: StatementSource = {
     month: new Date('2026-11-01T00:00:00.000Z'),
@@ -55,6 +55,7 @@ describe('buildStatement', () => {
             { id: 'carla', name: 'Carla', initial: 'C', inactive: true }
         ]);
         expect(statement.sections.map(section => section.id)).toEqual(['income', 'shared', 'individual', 'result']);
+        expect(statement.sections.map(section => section.perPerson)).toEqual([false, false, true, true]);
         expect(statement.hasPeople).toBe(true);
         expect(statement.incomeMissing).toBe(false);
     });
@@ -66,24 +67,17 @@ describe('buildStatement', () => {
             .toEqual({ amount: '0.00', count: 0 });
     });
 
-    it('divide entrada e compartilhado igualmente; as linhas do compartilhado somam a parte de cada um', () => {
-        expect(rowOf('income')).toMatchObject({ total: '6000.00', note: null, cells: ['3000.00', '3000.00', null] });
-        expect(rowOf('shared-fixed').total).toBe('2850.01');
-        expect(rowOf('shared-card').total).toBe('417.35');
-        expect(rowOf('reserve')).toMatchObject({ total: '500.00', note: 'guardado no mês' });
-        // 6000.00 − 3767.36 = 2232.64, dividido em 1116.32 + 1116.32
-        expect(rowOf('shared-total')).toMatchObject({ total: '3767.36', cells: ['1883.68', '1883.68', null], style: 'subtotal' });
-
-        for (const column of [0, 1]) {
-            const parts = ['shared-fixed', 'shared-card', 'reserve'].map(id => cents(rowOf(id).cells[column]));
-
-            expect(parts.reduce((total, value) => total + value, 0n)).toBe(188_368n);
-        }
+    it('entrada e compartilhado só têm o total: a divisão é igual e não ganha coluna por pessoa', () => {
+        expect(rowOf('income')).toMatchObject({ total: '6000.00', note: null, cells: [] });
+        expect(rowOf('shared-fixed')).toMatchObject({ total: '2850.01', cells: [] });
+        expect(rowOf('shared-card')).toMatchObject({ total: '417.35', cells: [] });
+        expect(rowOf('reserve')).toMatchObject({ total: '500.00', note: 'guardado no mês', cells: [] });
+        expect(rowOf('shared-total')).toMatchObject({ total: '3767.36', cells: [], style: 'subtotal' });
     });
 
     it('lista os detalhes do compartilhado por valor e por cartão (cartão sem nome vira "Cartão")', () => {
         expect(rowOf('shared-fixed').children.map(child => `${child.label}:${child.total}`)).toEqual(['Aluguel:2200.00', 'Condomínio:650.01']);
-        expect(rowOf('shared-fixed').children[0]).toMatchObject({ id: 'shared-fixed-m1', cells: [null, null, null], style: 'detail' });
+        expect(rowOf('shared-fixed').children[0]).toMatchObject({ id: 'shared-fixed-m1', cells: [], style: 'detail' });
         expect(rowOf('shared-card').children.map(child => `${child.label}:${child.total}`)).toEqual(['Cartão:5.00', 'Nubank da Ana:412.35']);
     });
 
@@ -102,10 +96,33 @@ describe('buildStatement', () => {
         expect(rowOf('individual-total')).toMatchObject({ total: '1098.00', cells: ['78.00', '930.00', '90.00'] });
     });
 
-    it('calcula os líquidos como o resumo', () => {
-        expect(rowOf('spent')).toMatchObject({ total: '4865.36', cells: ['1961.68', '2813.68', '90.00'] });
-        expect(rowOf('net-shared')).toMatchObject({ total: '2232.64', cells: ['1116.32', '1116.32', null], style: 'result' });
-        expect(rowOf('net-individual')).toMatchObject({ total: '1224.64', cells: ['1038.32', '186.32', null], style: 'highlight' });
+    it('resultado por pessoa: Entrada − Gastos = Líquido (o mesmo net do resumo)', () => {
+        expect(rowOf('income-share')).toMatchObject({ label: 'Entrada', total: '6000.00', cells: ['3000.00', '3000.00', null] });
+        // Gastos = parte do compartilhado (1883.68) + individuais; a inativa só tem os individuais.
+        expect(rowOf('spent')).toMatchObject({ label: '(−) Gastos', total: '4865.36', cells: ['1961.68', '2813.68', '90.00'] });
+        // No total, o saldo do mês: 6000.00 − 4865.36.
+        expect(rowOf('net')).toMatchObject({ label: '(=) Líquido', total: '1134.64', cells: ['1038.32', '186.32', null], style: 'highlight' });
+
+        for (const column of [0, 1]) {
+            expect(cents(rowOf('income-share').cells[column]) - cents(rowOf('spent').cells[column])).toBe(cents(rowOf('net').cells[column]));
+        }
+
+        expect(cents(rowOf('income-share').total) - cents(rowOf('spent').total)).toBe(cents(rowOf('net').total));
+    });
+
+    it('acerto entre pessoas (despesa negativa): muda o líquido de cada um e não o da casa', () => {
+        const settled: StatementSource = {
+            ...source,
+            manualExpenses: [
+                ...source.manualExpenses,
+                { id: 'm6', title: 'Acerto', amountCents: -15_000n, personId: 'ana' },
+                { id: 'm7', title: 'Acerto', amountCents: 15_000n, personId: 'bruno' }
+            ]
+        };
+
+        expect(rowOf('individual-total', settled).cells).toEqual(['-72.00', '1080.00', '90.00']);
+        expect(rowOf('net', settled)).toMatchObject({ total: '1134.64', cells: ['1188.32', '36.32', null] });
+        expect(rowOf('individual-fixed', settled).children.at(-1)).toMatchObject({ label: 'Acerto', cells: ['-150.00', null, null] });
     });
 
     it('quebra o líquido de cada pessoa ativa sem descontar a reserva duas vezes', () => {
@@ -139,14 +156,16 @@ describe('buildStatement', () => {
         const statement = buildStatement(empty);
 
         expect(statement.incomeMissing).toBe(true);
-        expect(rowOf('income', empty)).toMatchObject({ total: null, note: 'não cadastrada', cells: [null, null, null] });
+        expect(rowOf('income', empty)).toMatchObject({ total: null, note: 'não cadastrada', cells: [] });
         expect(rowOf('reserve', empty)).toMatchObject({ total: '0.00', note: 'não cadastrada' });
-        expect(rowOf('net-shared', empty).total).toBe('-3267.36');
+        expect(rowOf('income-share', empty)).toMatchObject({ total: '0.00', cells: ['0.00', '0.00', null] });
+        // 0 − (3267.36 de compartilhado + 1098.00 de individuais)
+        expect(rowOf('net', empty).total).toBe('-4365.36');
         expect(statement.reserve).toEqual({ month: null, accumulated: '0.00' });
         expect(statement.breakdown[0]).toMatchObject({ reserve: '0.00' });
     });
 
-    it('sem pessoas ativas: sem divisão, sem quebra e o líquido individual é o saldo do mês', () => {
+    it('sem pessoas ativas: sem divisão, sem quebra e o líquido é só o saldo do mês', () => {
         const nobody: StatementSource = {
             ...source,
             people: source.people.map(person => ({ ...person, active: false }))
@@ -156,9 +175,10 @@ describe('buildStatement', () => {
         expect(statement.hasPeople).toBe(false);
         expect(statement.breakdown).toEqual([]);
         expect(statement.columns.map(column => column.id)).toEqual(['ana', 'bruno', 'carla']);
-        expect(rowOf('income', nobody).cells).toEqual([null, null, null]);
+        expect(rowOf('income-share', nobody).cells).toEqual([null, null, null]);
+        expect(rowOf('spent', nobody).cells).toEqual(['78.00', '930.00', '90.00']);
         // 6000.00 − 3767.36 − 1098.00
-        expect(rowOf('net-individual', nobody).total).toBe('1134.64');
+        expect(rowOf('net', nobody)).toMatchObject({ total: '1134.64', cells: [null, null, null] });
     });
 });
 

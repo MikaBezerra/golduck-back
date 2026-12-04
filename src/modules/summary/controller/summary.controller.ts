@@ -40,8 +40,10 @@ export class SummaryController {
 
     @Get('statement')
     @ApiOperation({
-        summary: 'Resumo do mês em tabela: uma coluna por pessoa, linhas prontas e a quebra do líquido de cada pessoa',
-        description: `${RULES} Em breakdown: beforeReserve − individual − reserve = net (a reserva entra uma vez só). `
+        summary: 'Resumo do mês em tabela: entrada e compartilhado no total, individual e resultado por pessoa, e a quebra do líquido',
+        description: `${RULES} Entrada e Compartilhado só têm o total (perPerson false); Individual e Resultado têm uma coluna `
+            + 'por pessoa, e o Resultado é Entrada − Gastos = Líquido. '
+            + 'Em breakdown: beforeReserve − individual − reserve = net (a reserva entra uma vez só). '
             + 'reserve.accumulated soma todas as reservas até o mês, inclusive.'
     })
     @ApiDataResponse(SummaryStatementResponse)

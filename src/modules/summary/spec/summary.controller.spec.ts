@@ -104,7 +104,9 @@ describe('rotas /summary', () => {
             hasPeople: true,
             incomeMissing: false
         });
-        expect(statement.sections.map(section => section.id)).toEqual(['income', 'shared', 'individual', 'result']);
+        expect(statement.sections.map(section => [section.id, section.perPerson])).toEqual([
+            ['income', false], ['shared', false], ['individual', true], ['result', true]
+        ]);
     });
 
     it('GET /summary/statement valida o mês como GET /summary (400)', async () => {

@@ -4,16 +4,16 @@ import { formatAmountCents } from '../../common/money/money.js';
 import { splitEvenly } from './summary.calculator.js';
 
 /*
- * Resumo do mês em tabela, uma coluna por pessoa, mais a quebra do líquido de cada uma. Função pura
- * (sem banco), em centavos (bigint). Usa as mesmas regras do resumo (summary.calculator.ts):
+ * Resumo do mês em tabela, mais a quebra do líquido de cada pessoa. Função pura (sem banco), em centavos
+ * (bigint). Usa as mesmas regras do resumo (summary.calculator.ts):
  *
- * - compartilhado = despesas sem pessoa (fora do cartão + do cartão) + reserva, dividido igualmente
- *   entre as pessoas ativas (os centavos que sobram vão para as primeiras em ordem alfabética);
- * - líquido compartilhado = entrada − compartilhado, dividido uma vez só (igual ao `share` do resumo);
- * - líquido individual = parte do líquido compartilhado − gastos individuais (igual ao `net`).
+ * - Entrada e Compartilhado (despesas sem pessoa + reserva) só têm o total: a divisão é sempre igual
+ *   entre as pessoas ativas, então uma coluna por pessoa só repetiria o mesmo valor;
+ * - Individual e Resultado têm uma coluna por pessoa. O Resultado lê de cima para baixo:
+ *   Entrada (a parte de cada um) − Gastos (parte do compartilhado + individuais) = Líquido.
  *
- * As linhas do compartilhado (fixos, cartões, reserva) são divididas cada uma e depois ajustadas
- * (reconcile) para que a soma de cada pessoa bata exatamente com a divisão única.
+ * (entrada − compartilhado) é dividido uma vez só (como o `share` do resumo); a parte de cada um no
+ * compartilhado é o que falta para bater, e a reserva é ajustada (reconcile) para a quebra fechar no centavo.
  */
 
 export type StatementPerson = {
@@ -61,7 +61,7 @@ export type StatementSource = {
     cards: StatementCard[];
 };
 
-export type StatementRowStyle = 'item' | 'detail' | 'subtotal' | 'result' | 'highlight';
+export type StatementRowStyle = 'item' | 'detail' | 'subtotal' | 'highlight';
 
 export type StatementColumn = {
     id: string;
@@ -77,7 +77,7 @@ export type StatementRow = {
     note: string | null;
     /** Coluna "Total"; null = não se aplica. */
     total: string | null;
-    /** Um valor por coluna de pessoa; null = não se aplica. */
+    /** Um valor por coluna de pessoa (null = não se aplica); vazio nas seções sem coluna por pessoa. */
     cells: (string | null)[];
     /** Linhas que abrem ao clicar (cada despesa, cada cartão). */
     children: StatementRow[];
@@ -88,6 +88,8 @@ export type StatementSection = {
     id: string;
     title: string;
     hint: string;
+    /** false = só a coluna Total (Entrada e Compartilhado, divididos igualmente); true = uma coluna por pessoa. */
+    perPerson: boolean;
     rows: StatementRow[];
 };
 
@@ -150,7 +152,6 @@ export function buildStatement(source: StatementSource): Statement {
     const inactive = source.people.filter(person => !person.active && individualIds.has(person.id)).sort(compareByName);
     const people = [...participants, ...inactive];
     const columnOf = new Map(people.map((person, index) => [person.id, index]));
-    const width = people.length;
     const count = participants.length;
 
     /** Valores das pessoas ativas viram células; as inativas ficam sem valor. */
@@ -186,15 +187,15 @@ export function buildStatement(source: StatementSource): Statement {
         return [...groups.entries()].sort(([first], [second]) => nameOfCard(first).localeCompare(nameOfCard(second), 'pt-BR'));
     };
 
-    // ---------- Entrada ----------
+    // ---------- Entrada (só o total) ----------
     const incomeCents = source.incomeCents ?? 0n;
     const incomeParts = splitEvenly(incomeCents, count);
     const incomeRow = row('income', 'Entrada do mês', source.incomeCents === null ? 'não cadastrada' : null, {
         total: source.incomeCents,
-        cells: source.incomeCents === null ? people.map(() => null) : toCells(incomeParts)
+        cells: []
     });
 
-    // ---------- Compartilhado ----------
+    // ---------- Compartilhado (só o total) ----------
     const sharedManual = source.manualExpenses.filter(expense => expense.personId === null);
     const sharedCard = source.cardExpenses.filter(expense => expense.personId === null);
     const pending = sharedCard.filter(expense => expense.split === 'PENDING');
@@ -205,7 +206,8 @@ export function buildStatement(source: StatementSource): Statement {
     // Divide (entrada − compartilhado) uma vez só; o compartilhado de cada um é o que falta para bater.
     const netSharedParts = splitEvenly(incomeCents - sharedTotal, count);
     const sharedParts = incomeParts.map((part, index) => part - netSharedParts[index]);
-    const [fixedSharedParts, cardSharedParts, reserveParts] = reconcile(
+    // Parte de cada um na reserva (para a quebra): a divisão das três linhas ajustada para somar sharedParts.
+    const [, , reserveParts] = reconcile(
         [sharedManualCents, sharedCardCents, reserveCents].map(total => splitEvenly(total, count)),
         sharedParts
     );
@@ -214,23 +216,24 @@ export function buildStatement(source: StatementSource): Statement {
     const sharedSection: StatementSection = {
         id: 'shared',
         title: 'Compartilhado',
-        hint: 'Dividido igualmente entre as pessoas ativas',
+        hint: 'Gastos sem pessoa e a reserva, divididos igualmente',
+        perPerson: false,
         rows: [
             row('shared-fixed', 'Gastos fixos', 'despesas fora do cartão', {
                 total: sharedManualCents,
-                cells: toCells(fixedSharedParts),
-                children: byAmount(sharedManual).map(expense => detail(`shared-fixed-${expense.id}`, expense.title, expense.amountCents, width))
+                cells: [],
+                children: byAmount(sharedManual).map(expense => detail(`shared-fixed-${expense.id}`, expense.title, expense.amountCents))
             }),
             row('shared-card', 'Cartões', 'compras compartilhadas', {
                 total: sharedCardCents,
-                cells: toCells(cardSharedParts),
-                children: byCard(sharedCard).map(([cardId, items]) => detail(`shared-card-${cardId}`, nameOfCard(cardId), sum(items), width))
+                cells: [],
+                children: byCard(sharedCard).map(([cardId, items]) => detail(`shared-card-${cardId}`, nameOfCard(cardId), sum(items)))
             }),
             row('reserve', 'Reserva', source.reserveCents === null ? 'não cadastrada' : 'guardado no mês', {
                 total: reserveCents,
-                cells: toCells(reserveParts)
+                cells: []
             }),
-            row('shared-total', 'Total compartilhado', null, { total: sharedTotal, cells: sharedCells, style: 'subtotal' })
+            row('shared-total', 'Total compartilhado', null, { total: sharedTotal, cells: [], style: 'subtotal' })
         ]
     };
 
@@ -243,7 +246,8 @@ export function buildStatement(source: StatementSource): Statement {
     const individualSection: StatementSection = {
         id: 'individual',
         title: 'Individual',
-        hint: 'Gastos com pessoa, cada um na sua coluna',
+        hint: 'Gastos de cada pessoa',
+        perPerson: true,
         rows: [
             row('individual-fixed', 'Gastos fixos', 'despesas fora do cartão', {
                 total: sum(individualManual),
@@ -267,29 +271,26 @@ export function buildStatement(source: StatementSource): Statement {
         ]
     };
 
-    // ---------- Resultado ----------
-    const netSharedCells = toCells(netSharedParts);
-    const netIndividualCells = subtract(netSharedCells, individualCells);
-    const netIndividualTotal = netIndividualCells.reduce<bigint>((total, value) => total + (value ?? 0n), 0n);
-
+    // ---------- Resultado: Entrada − Gastos = Líquido, por pessoa ----------
+    // Na coluna Total, a conta da casa: entrada − todos os gastos (inclusive de inativas) = saldo do mês.
+    const spentTotal = sharedTotal + individualTotal;
     const resultSection: StatementSection = {
         id: 'result',
         title: 'Resultado',
-        hint: 'O que sobra para cada um',
+        hint: 'Entrada menos os gastos de cada um',
+        perPerson: true,
         rows: [
-            row('spent', 'Total de gastos', 'compartilhado + individual', {
-                total: sharedTotal + individualTotal,
-                cells: add(sharedCells, individualCells),
-                style: 'subtotal'
+            row('income-share', 'Entrada', 'a parte de cada um', {
+                total: incomeCents,
+                cells: toCells(incomeParts)
             }),
-            row('net-shared', 'Líquido compartilhado', 'entrada − compartilhado', {
-                total: incomeCents - sharedTotal,
-                cells: netSharedCells,
-                style: 'result'
+            row('spent', '(−) Gastos', 'compartilhado + individual', {
+                total: spentTotal,
+                cells: add(sharedCells, individualCells)
             }),
-            row('net-individual', 'Líquido individual', 'parte − gastos individuais', {
-                total: count > 0 ? netIndividualTotal : incomeCents - sharedTotal - individualTotal,
-                cells: netIndividualCells,
+            row('net', '(=) Líquido', 'o que sobra para cada um', {
+                total: incomeCents - spentTotal,
+                cells: subtract(toCells(netSharedParts), individualCells),
                 style: 'highlight'
             })
         ]
@@ -304,7 +305,7 @@ export function buildStatement(source: StatementSource): Statement {
             inactive: !person.active
         })),
         sections: [
-            { id: 'income', title: 'Entrada', hint: 'Dividida igualmente entre as pessoas ativas', rows: [incomeRow] },
+            { id: 'income', title: 'Entrada', hint: 'Dividida igualmente entre as pessoas ativas', perPerson: false, rows: [incomeRow] },
             sharedSection,
             individualSection,
             resultSection
@@ -391,7 +392,7 @@ function row(id: string, label: string, note: string | null, values: RowValues):
     };
 }
 
-/** Detalhe de um gasto compartilhado: só o total (a divisão já aparece na linha de cima). */
-function detail(id: string, label: string, cents: bigint, width: number): StatementRow {
-    return row(id, label, null, { total: cents, cells: Array.from({ length: width }, () => null), style: 'detail' });
+/** Detalhe de um gasto compartilhado: só o total. */
+function detail(id: string, label: string, cents: bigint): StatementRow {
+    return row(id, label, null, { total: cents, cells: [], style: 'detail' });
 }

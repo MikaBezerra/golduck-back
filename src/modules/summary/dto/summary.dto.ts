@@ -199,7 +199,7 @@ export class SummaryStatementRowDto {
     @ApiProperty({
         type: [String],
         nullable: true,
-        description: 'Um valor por coluna (mesma ordem de columns); null = não se aplica',
+        description: 'Um valor por coluna (mesma ordem de columns); null = não se aplica. Vazio nas seções com perPerson false',
         example: ['1000.00', '1000.00']
     })
     public cells!: (string | null)[];
@@ -207,8 +207,8 @@ export class SummaryStatementRowDto {
     @ApiProperty({ type: () => [SummaryStatementRowDto], description: 'Linhas de detalhe (cada despesa, cada cartão)' })
     public children!: SummaryStatementRowDto[];
 
-    @ApiProperty({ type: String, enum: ['item', 'detail', 'subtotal', 'result', 'highlight'] })
-    public style!: 'item' | 'detail' | 'subtotal' | 'result' | 'highlight';
+    @ApiProperty({ type: String, enum: ['item', 'detail', 'subtotal', 'highlight'] })
+    public style!: 'item' | 'detail' | 'subtotal' | 'highlight';
 }
 
 export class SummaryStatementSectionDto {
@@ -218,8 +218,14 @@ export class SummaryStatementSectionDto {
     @ApiProperty({ type: String, example: 'Compartilhado' })
     public title!: string;
 
-    @ApiProperty({ type: String, example: 'Dividido igualmente entre as pessoas ativas' })
+    @ApiProperty({ type: String, example: 'Gastos sem pessoa e a reserva, divididos igualmente' })
     public hint!: string;
+
+    @ApiProperty({
+        type: Boolean,
+        description: 'false = só a coluna Total (Entrada e Compartilhado, divididos igualmente); true = uma coluna por pessoa (Individual e Resultado)'
+    })
+    public perPerson!: boolean;
 
     @ApiProperty({ type: [SummaryStatementRowDto] })
     public rows!: SummaryStatementRowDto[];

@@ -173,15 +173,23 @@ líquido da pessoa p   = (E − C − R) / k − Dₚ
 
 ### Tabela do mês (`/summary/statement?month=`)
 
-O mesmo resumo do mês em tabela, com uma coluna por pessoa e as linhas já prontas para desenhar
+O mesmo resumo do mês em tabela, com as linhas já prontas para desenhar
 (`summary/service/summary-statement.builder.ts`, função pura). O front não faz conta: só mostra.
 
 - Colunas: pessoas ativas em ordem alfabética e, depois, as inativas **só** se tiverem gasto individual
   no mês (aparecem, mas não entram na divisão).
 - Seções: Entrada, Compartilhado (fixos, cartões e reserva), Individual e Resultado. Cada linha tem
   `total`, um valor por coluna (`cells`) e detalhes (`children`: cada despesa, cada cartão).
-- A divisão do compartilhado é feita **uma vez só** (`E − C − R` dividido), como no `/summary`; depois as
-  linhas (fixos, cartões, reserva) são ajustadas centavo a centavo para somar exatamente a parte de cada um.
+- **Entrada e Compartilhado só têm o total** (`perPerson: false`, `cells` vazio): a divisão é sempre igual
+  entre as pessoas ativas, e uma coluna por pessoa só repetia o mesmo valor. Individual e Resultado têm
+  uma coluna por pessoa (`perPerson: true`).
+- O **Resultado** lê de cima para baixo, por pessoa: **Entrada** (a parte de cada um) **− Gastos** (a parte
+  do compartilhado + os individuais) **= Líquido** (o `net` do `/summary`). Na coluna Total: entrada − todos
+  os gastos (inclusive os individuais de inativas) = saldo do mês. A pessoa inativa só tem a linha de gastos.
+- Exemplo: E = 6.000,00, compartilhado 3.767,36 (com a reserva), duas pessoas, individuais 78,00 (Ana) e
+  930,00 (Bruno). Entrada 3.000,00 cada; Gastos 1.961,68 e 2.813,68; Líquido 1.038,32 e 186,32.
+- A divisão do compartilhado é feita **uma vez só** (`E − C − R` dividido), como no `/summary`; a parte de
+  cada um no compartilhado é o que falta para bater com a entrada.
 - `breakdown`: o líquido de cada pessoa ativa em etapas, **sem descontar a reserva duas vezes**:
 
 ```text
