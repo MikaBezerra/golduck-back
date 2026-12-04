@@ -1,4 +1,4 @@
-import { formatAmountCents, parsePositiveAmountCents } from '../../money/money.js';
+import { formatAmountCents, parseNonZeroAmountCents, parsePositiveAmountCents } from '../../money/money.js';
 
 /** Maior valor que cabe no BIGINT do banco: 9223372036854775807 centavos. */
 const MAX_AMOUNT = '92233720368547758.07';
@@ -50,6 +50,31 @@ describe('parsePositiveAmountCents', () => {
         expect(MAX_AMOUNT).toHaveLength(20);
         expect(parsePositiveAmountCents(`${'9'.repeat(18)}.99`)).toBeNull();
         expect(parsePositiveAmountCents('1'.repeat(10_000))).toBeNull();
+    });
+});
+
+describe('parseNonZeroAmountCents', () => {
+    it.each([
+        ['1234.56', 123_456n],
+        ['-1234.56', -123_456n],
+        ['-0.01', -1n],
+        ['-1', -100n],
+        [`-${MAX_AMOUNT}`, -9_223_372_036_854_775_807n]
+    ])('converte "%s" em %s centavos', (amount, cents) => {
+        expect(parseNonZeroAmountCents(amount)).toBe(cents);
+    });
+
+    it.each([
+        ['zero', '0'],
+        ['zero negativo', '-0.00'],
+        ['dois sinais', '--1'],
+        ['sinal de mais', '+1'],
+        ['sinal depois', '1-'],
+        ['espaço depois do sinal', '- 1'],
+        ['só o sinal', '-'],
+        ['grande demais', '-92233720368547758.08']
+    ])('recusa %s ("%s")', (_, amount) => {
+        expect(parseNonZeroAmountCents(amount)).toBeNull();
     });
 });
 

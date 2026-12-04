@@ -124,10 +124,17 @@ describe('ManualExpenseService', () => {
             expect(created.map(expense => expense.month)).toEqual(['2026-09', '2026-10', '2026-11', '2026-12']);
         });
 
+        it('aceita valor negativo: um acerto entre pessoas', async () => {
+            const [created] = await service.create({ split: 'PERSONAL', month: '2026-10', title: 'Acerto', amount: '-250.00', personId: ana.id });
+
+            expect(created).toMatchObject({ amount: '-250.00', personId: ana.id });
+            expect(repository.get(created.id)).toMatchObject({ amountCents: -25_000n });
+        });
+
         it('recusa valor zero ou que não cabe em centavos (400), sem gravar nada', async () => {
             const createMany = jest.spyOn(repository, 'createMany');
 
-            for (const amount of ['0', '0.00', '92233720368547758.08']) {
+            for (const amount of ['0', '0.00', '-0.00', '92233720368547758.08', '-92233720368547758.08']) {
                 await expectAppError(service.create({ split: 'SHARED', month: '2026-10', title: 'Nada', amount }), {
                     code: 'MANUAL_EXPENSE_INVALID_AMOUNT', statusCode: 400, reason: 'manual_expense_amount_invalid'
                 });

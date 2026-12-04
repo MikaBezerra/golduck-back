@@ -56,6 +56,10 @@ Toda despesa diz de quem é no campo `split` (`common/expense-split/expense-spli
   criação (obrigatório). **Não tem categoria** (categorias são só das compras do cartão): `categoryId`
   no corpo é campo desconhecido (`400 VALIDATION_ERROR`).
 - Pessoa inativa: `409 MANUAL_EXPENSE_INACTIVE_PERSON`.
+- **Valor negativo** é aceito (`"-150.00"`, `common/money/money.ts` `parseNonZeroAmountCents`): serve para
+  um **acerto entre pessoas**. Se a Ana deve 150,00 ao Bruno, lança-se 150,00 individual da Ana e
+  −150,00 individual do Bruno: o líquido da Ana cai 150,00, o do Bruno sobe 150,00 e o total da casa não
+  muda (as duas somam zero). Zero continua recusado (`400 MANUAL_EXPENSE_INVALID_AMOUNT`).
 - `replicateUntilYearEnd`: cria uma cópia por mês, do mês informado até dezembro.
 - Alteração e exclusão são em lote (lista de IDs) e numa transação: ou todas, ou nenhuma.
 - **Paga**: `changes.paid: true` marca as despesas como pagas (`paidAt` = agora) e `false` desmarca.

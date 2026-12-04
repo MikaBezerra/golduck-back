@@ -3,7 +3,7 @@ import type { ChosenSplit, SplitAssignment } from '../../common/expense-split/ex
 import { Injectable } from '@nestjs/common';
 
 import { Prisma } from '../../../generated/prisma/client.js';
-import { formatAmountCents, parsePositiveAmountCents } from '../../common/money/money.js';
+import { formatAmountCents, parseNonZeroAmountCents } from '../../common/money/money.js';
 import { PersonService } from '../../people/service/person.service.js';
 import {
     CreateManualExpenseDto,
@@ -131,7 +131,7 @@ export class ManualExpenseService {
     }
 
     private parseAmount(amount: string): bigint {
-        const cents = parsePositiveAmountCents(amount);
+        const cents = parseNonZeroAmountCents(amount);
 
         if (cents === null) {
             throw MANUAL_EXPENSE_ERRORS.invalidAmount('manual_expense_amount_invalid');

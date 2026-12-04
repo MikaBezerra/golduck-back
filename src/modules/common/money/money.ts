@@ -17,6 +17,21 @@ export function parsePositiveAmountCents(amount: string): bigint | null {
         : null;
 }
 
+/**
+ * Valor com sinal e diferente de zero ("-150.00"). Despesas fora do cartão podem ser negativas: um acerto
+ * entre pessoas (quem deve lança o valor, quem recebe lança o mesmo valor negativo).
+ */
+export function parseNonZeroAmountCents(amount: string): bigint | null {
+    const negative = amount.startsWith('-');
+    const cents = parsePositiveAmountCents(negative ? amount.slice(1) : amount);
+
+    if (cents === null) {
+        return null;
+    }
+
+    return negative ? -cents : cents;
+}
+
 export function formatAmountCents(cents: bigint): string {
     const negative = cents < 0n;
     const absolute = negative ? -cents : cents;

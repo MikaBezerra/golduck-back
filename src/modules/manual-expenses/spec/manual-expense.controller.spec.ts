@@ -141,11 +141,11 @@ describe('rotas /manual-expenses', () => {
         });
 
         it('recusa valor fora do formato em reais (400, com a mensagem do formato)', async () => {
-            for (const amount of ['10.555', '-1.00', '1,00', '01.00', '1.', '.50', 'R$ 10', 'x1.00', '1.000', '1.00x']) {
+            for (const amount of ['10.555', '--1.00', '+1.00', '- 1.00', '1,00', '01.00', '-01.00', '1.', '.50', 'R$ 10', 'x1.00', '1.000', '1.00x']) {
                 const response = await api.post('/manual-expenses', newExpense({ amount }));
 
                 expectValidationError(response, ['amount']);
-                expect(messagesOf(response)).toEqual(['O valor deve estar em reais, por exemplo 100.00']);
+                expect(messagesOf(response)).toEqual(['O valor deve estar em reais, por exemplo 100.00 ou -100.00']);
             }
 
             expectValidationError(await api.post('/manual-expenses', newExpense({ amount: 100 })), ['amount']);
@@ -153,18 +153,27 @@ describe('rotas /manual-expenses', () => {
             expect(repository.expenses.size).toBe(0);
         });
 
-        it('valor com mais de 20 caracteres é erro de validação; zero ou grande demais é 400 MANUAL_EXPENSE_INVALID_AMOUNT', async () => {
-            const tooLong = await api.post('/manual-expenses', newExpense({ amount: '1'.repeat(21) }));
+        it('aceita valor negativo (acerto entre pessoas)', async () => {
+            const response = await api.post('/manual-expenses', newExpense({ amount: '-150.5', split: 'PERSONAL', personId: ana.id }));
+
+            expect(response.status).toBe(201);
+            expect(dataOf<ExpenseBody[]>(response)[0]).toMatchObject({ amount: '-150.50', split: 'PERSONAL', personId: ana.id });
+        });
+
+        it('valor com mais de 21 caracteres é erro de validação; zero ou grande demais é 400 MANUAL_EXPENSE_INVALID_AMOUNT', async () => {
+            const tooLong = await api.post('/manual-expenses', newExpense({ amount: '1'.repeat(22) }));
             const tooBig = await api.post('/manual-expenses', newExpense({ amount: '1'.repeat(20) }));
+            const tooSmall = await api.post('/manual-expenses', newExpense({ amount: `-${'1'.repeat(20)}` }));
             const zero = await api.post('/manual-expenses', newExpense({ amount: '0.00' }));
+            const negativeZero = await api.post('/manual-expenses', newExpense({ amount: '-0' }));
 
             expectValidationError(tooLong, ['amount']);
 
-            for (const response of [tooBig, zero]) {
+            for (const response of [tooBig, tooSmall, zero, negativeZero]) {
                 expect(response.status).toBe(400);
                 expect(errorOf(response)).toMatchObject({
                     code: 'MANUAL_EXPENSE_INVALID_AMOUNT',
-                    message: 'O valor da despesa deve ser maior que zero e caber em centavos'
+                    message: 'O valor da despesa não pode ser zero e deve caber em centavos'
                 });
             }
 
@@ -325,6 +334,15 @@ describe('rotas /manual-expenses', () => {
             expectValidationError(await api.patch('/manual-expenses', { ids, changes: { personId: ana.id } }), ['changes.personId']);
             expectValidationError(await api.patch('/manual-expenses', { ids, changes: { split: 'PENDING' } }), ['changes.split']);
             expect(repository.get(expense.id).title).toBe('A');
+        });
+
+        it('altera para um valor negativo (acerto entre pessoas)', async () => {
+            const expense = repository.seed({ month: OCTOBER, title: 'A' });
+
+            const response = await api.patch('/manual-expenses', { ids: [expense.id], changes: { amount: '-10' } });
+
+            expect(response.status).toBe(200);
+            expect(repository.get(expense.id)).toMatchObject({ amountCents: -1000n });
         });
 
         it('valor zero: 400 MANUAL_EXPENSE_INVALID_AMOUNT', async () => {

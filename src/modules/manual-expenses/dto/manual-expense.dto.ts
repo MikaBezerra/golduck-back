@@ -7,6 +7,12 @@ import { CHOSEN_SPLIT_PROPERTY } from '../../common/expense-split/expense-split.
 import { DATE_TIME_PROPERTY, MONEY_PROPERTY, MONTH_PROPERTY, UUID_PROPERTY } from '../../common/swagger/api-docs.js';
 
 const IDS_PROPERTY: ApiPropertyOptions = { type: [String], format: 'uuid', minItems: 1, uniqueItems: true };
+/** Diferente de zero; negativo é um acerto entre pessoas (quem recebe lança o valor negativo). */
+const SIGNED_AMOUNT_PROPERTY: ApiPropertyOptions = {
+    ...MONEY_PROPERTY,
+    example: '-150.00',
+    description: 'Valor em reais, como texto com ponto decimal. Diferente de zero; negativo é um acerto entre pessoas'
+};
 
 export class CreateManualExpenseDto {
     @ApiProperty(MONTH_PROPERTY)
@@ -15,7 +21,7 @@ export class CreateManualExpenseDto {
     @ApiProperty({ type: String, maxLength: 160, example: 'Internet' })
     public title!: string;
 
-    @ApiProperty(MONEY_PROPERTY)
+    @ApiProperty(SIGNED_AMOUNT_PROPERTY)
     public amount!: string;
 
     @ApiProperty(CHOSEN_SPLIT_PROPERTY)
@@ -32,7 +38,7 @@ export class ManualExpenseChangesDto {
     @ApiPropertyOptional({ type: String, maxLength: 160 })
     public title?: string;
 
-    @ApiPropertyOptional(MONEY_PROPERTY)
+    @ApiPropertyOptional(SIGNED_AMOUNT_PROPERTY)
     public amount?: string;
 
     @ApiPropertyOptional(CHOSEN_SPLIT_PROPERTY)

@@ -14,8 +14,9 @@ const monthSchema = Joi.string().pattern(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/).message
     'string.pattern.base': 'O mês deve estar no formato AAAA-MM'
 });
 const titleSchema = Joi.string().trim().min(1).max(160);
-const amountSchema = Joi.string().pattern(/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/).max(20).messages({
-    'string.pattern.base': 'O valor deve estar em reais, por exemplo 100.00'
+// Negativo é um acerto entre pessoas (ver regras-de-negocio.md); 21 caracteres = sinal + 20.
+const amountSchema = Joi.string().pattern(/^-?(?:0|[1-9]\d*)(?:\.\d{1,2})?$/).max(21).messages({
+    'string.pattern.base': 'O valor deve estar em reais, por exemplo 100.00 ou -100.00'
 });
 const idSchema = Joi.string().guid({ version: 'uuidv4' });
 const idsSchema = Joi.array().items(idSchema.required()).min(1).unique().required();
