@@ -20,9 +20,9 @@ Branch da feature → PR (squash) para `develop` → `develop` levada para a `ma
   `main`, sem PR. O repositório só aceita squash, e um squash da `develop` na `main` faria as duas
   histórias divergirem (e o próximo envio daria conflito). O push na `main` dispara as migrações e o deploy
   de produção.
-- O release-please abre o PR de release na `main`. Depois do merge dele, traga o commit de release para a
-  `develop` (`git switch develop && git merge --ff-only origin/main && git push`), senão o próximo
-  `git push origin develop:main` é recusado por não ser um avanço direto.
+- O release-please roda a cada push na `main`, mas abre o PR de release na `develop`, a branch padrão do
+  repositório. O merge dele (versão e `CHANGELOG.md`) vai para a produção no próximo `git push origin develop:main`.
+- Nunca faça commit direto na `main`: o próximo envio deixaria de ser um avanço direto e seria recusado.
 - A `main` passou a ser a `develop` em 04/12/2026 (o commit inicial que o GitHub criou foi descartado).
 
 ## Configuração no GitHub
