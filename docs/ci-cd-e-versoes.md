@@ -23,6 +23,9 @@ Branch da feature → PR (squash) para `develop` → `develop` levada para a `ma
 - O release-please roda a cada push na `main`, mas abre o PR de release na `develop`, a branch padrão do
   repositório. O merge dele (versão e `CHANGELOG.md`) vai para a produção no próximo `git push origin develop:main`.
 - Nunca faça commit direto na `main`: o próximo envio deixaria de ser um avanço direto e seria recusado.
+  Um PR de `develop` para `main` com squash também cria um commit novo na `main` (aconteceu no #9). Se
+  acontecer, alinhe trazendo a `main` para a `develop` (`git switch develop && git merge origin/main && git push`)
+  e siga com o `git push origin develop:main`.
 - A `main` passou a ser a `develop` em 04/12/2026 (o commit inicial que o GitHub criou foi descartado).
 
 ## Configuração no GitHub
@@ -47,6 +50,10 @@ Branch da feature → PR (squash) para `develop` → `develop` levada para a `ma
 
 - Um projeto por ambiente, sempre publicado com `--prod`: cada um tem URL fixa
   (`<projeto>.vercel.app`) e escapa da proteção que o plano Hobby põe nos deploys de preview.
+- O `deploy.yml` publica com o `.git` fora da pasta, para a CLI não mandar o autor do commit: no plano Hobby a
+  Vercel deixa o deploy `BLOCKED` (e a CLI esperando até estourar o tempo) quando o autor é uma conta do
+  GitHub fora do time, como nos commits feitos pelo site do GitHub (e-mail `noreply`). Por isso a Vercel não
+  mostra o commit; ele aparece em `GET /api/version`.
 - O `vercel.json` usa o preset NestJS (entrada `src/server.ts`), roda `npm ci` e `npm run build` e
   publica a função em São Paulo (`gru1`), perto do banco.
 - `SWAGGER_ENABLE=0` nos dois projetos: com o Swagger ligado a API não sobe na Vercel

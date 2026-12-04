@@ -76,6 +76,17 @@ jobs:
       - name: Build para a Vercel
         run: npx --yes ${{ env.VERCEL_CLI }} build --prod --token=${{ secrets.VERCEL_TOKEN }}
 
+      # Publica sem o .git: assim a CLI não manda o autor do commit. No plano Hobby a Vercel bloqueia o
+      # deploy (BLOCKED, e a CLI fica esperando) quando o autor é uma conta do GitHub fora do time, como nos
+      # commits feitos pelo site do GitHub (e-mail noreply). O .git volta depois, para a limpeza do checkout.
+      - name: Tira o .git de lado
+        run: mv .git "$RUNNER_TEMP/git"
+
       # GIT_COMMIT_SHA identifica o commit publicado nos logs e em GET /api/version.
       - name: Publica na Vercel
+        timeout-minutes: 10
         run: npx --yes ${{ env.VERCEL_CLI }} deploy --prebuilt --prod --env GIT_COMMIT_SHA=${{ github.sha }} --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Devolve o .git
+        if: always()
+        run: if [ -d "$RUNNER_TEMP/git" ]; then mv "$RUNNER_TEMP/git" .git; fi
