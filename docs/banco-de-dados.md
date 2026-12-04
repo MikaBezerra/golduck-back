@@ -65,6 +65,9 @@ Develop e produção ficam no mesmo banco do Neon (projeto `Golduck`, região S�
 - A API usa o endereço com pooler (`DATABASE_URL`, host com `-pooler`); as migrações usam a conexão
   direta (`DATABASE_DIRECT_URL`), porque a trava do `prisma migrate` não funciona pelo pooler
   ([ambiente-e-configuracao.md](ambiente-e-configuracao.md)).
+- A produção começou em 04/12/2026 com uma cópia dos dados do develop, que até então era usado como
+  produção (todas as tabelas menos `AuthSession`: as sessões não valem com outro `JWT_SECRET`). Desde então
+  os dois ambientes são independentes; os cartões ligados ao Meu Pluggy sincronizam nos dois.
 
 ## Migrações
 

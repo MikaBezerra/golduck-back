@@ -13,8 +13,17 @@
 
 ## Fluxo e versões
 
-Branch da feature → PR (squash) para `develop` → PR de `develop` para `main` → release-please.
+Branch da feature → PR (squash) para `develop` → `develop` levada para a `main` → release-please.
 `feat` sobe a versão minor, `fix` sobe a patch e `feat!`/`BREAKING CHANGE` sobe a major.
+
+- **Levar a develop para a produção:** `git push origin develop:main`, um avanço direto (fast-forward) da
+  `main`, sem PR. O repositório só aceita squash, e um squash da `develop` na `main` faria as duas
+  histórias divergirem (e o próximo envio daria conflito). O push na `main` dispara as migrações e o deploy
+  de produção.
+- O release-please abre o PR de release na `main`. Depois do merge dele, traga o commit de release para a
+  `develop` (`git switch develop && git merge --ff-only origin/main && git push`), senão o próximo
+  `git push origin develop:main` é recusado por não ser um avanço direto.
+- A `main` passou a ser a `develop` em 04/12/2026 (o commit inicial que o GitHub criou foi descartado).
 
 ## Configuração no GitHub
 
@@ -31,10 +40,10 @@ Branch da feature → PR (squash) para `develop` → PR de `develop` para `main`
 
 ## Vercel
 
-| Ambiente | Projeto | Branch | Banco |
-| --- | --- | --- | --- |
-| develop | `golduck-back-develop` | `develop` | Neon, schema `develop` |
-| produção | `golduck-back` | `main` | Neon, schema `production` |
+| Ambiente | Projeto | Branch | Endereço da API | Front | Banco |
+| --- | --- | --- | --- | --- | --- |
+| develop | `golduck-back-develop` | `develop` | `https://golduck-back-develop.vercel.app` | `https://golduck-front-develop.vercel.app` | Neon, schema `develop` |
+| produção | `golduck-back` | `main` | `https://golduck-back.vercel.app` | `https://golduck-financas.vercel.app` | Neon, schema `production` |
 
 - Um projeto por ambiente, sempre publicado com `--prod`: cada um tem URL fixa
   (`<projeto>.vercel.app`) e escapa da proteção que o plano Hobby põe nos deploys de preview.
