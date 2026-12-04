@@ -1,6 +1,6 @@
 {
   "name": "golduck-back",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "API do Golduck, app de finanças pessoais (NestJS + Fastify + Prisma)",
   "author": "Mikaell Silva",
   "license": "MIT",
