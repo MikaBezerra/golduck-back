@@ -4,6 +4,11 @@ API do **Golduck**, um app de finanças pessoais para organizar as contas de uma
 reserva do mês, despesas fora do cartão, faturas de cartão importadas do banco e o resumo do mês e do ano,
 com o líquido de cada pessoa. O front-end fica em [golduck-front](https://github.com/MikaBezerra/golduck-front).
 
+![Visão geral do Golduck: entrada, despesas, reserva e saldo do mês, com o gráfico do ano](docs/images/visao-geral.png)
+
+<sub>Print com dados fictícios; mais telas no [golduck-front](https://github.com/MikaBezerra/golduck-front). O app
+está no ar em <https://golduck-financas.vercel.app>, para uso pessoal e com acesso restrito.</sub>
+
 ## Stack
 
 | Peça | Escolha |
