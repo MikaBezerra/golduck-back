@@ -292,6 +292,13 @@ describe('rotas /credit-cards', () => {
                 field: 'cardId', code: 'object.unknown'
             });
         });
+
+        it('GET /credit-cards/bills/reference-month devolve o ciclo atual (sem cartão, o mês de hoje)', async () => {
+            const response = await api.get('/credit-cards/bills/reference-month');
+
+            expect(response.status).toBe(200);
+            expect(dataOf<{ month: string }>(response).month).toMatch(/^\d{4}-\d{2}$/);
+        });
     });
 
     it('todo erro traz o requestId, igual ao header x-request-id', async () => {

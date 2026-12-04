@@ -10,6 +10,7 @@ import {
     CreditCardBillsSummaryQueryDto,
     CreditCardBillsSummaryResponse,
     CreditCardBillStatusResponse,
+    CreditCardReferenceMonthResponse,
     CreditCardResponse,
     ListCreditCardBillsDto,
     UpdateCreditCardBillDto,
@@ -58,6 +59,17 @@ export class CreditCardController {
         @Query(CreditCardBillsSummaryPipe) query: CreditCardBillsSummaryQueryDto
     ): Promise<CreditCardBillsSummaryResponse> {
         return this.creditCardService.summarizeBills(query.month);
+    }
+
+    @Get('bills/reference-month')
+    @ApiOperation({
+        summary: 'Ciclo atual: o mês que as telas abrem por padrão',
+        description: 'O mês das faturas que acabaram de fechar enquanto alguma tiver o que pagar sem estar paga; '
+            + 'quando todas foram pagas, o mês das faturas abertas. Faturas mais antigas não contam. Sem cartão ativo, o mês de hoje.'
+    })
+    @ApiDataResponse(CreditCardReferenceMonthResponse)
+    public async referenceMonth(): Promise<CreditCardReferenceMonthResponse> {
+        return this.creditCardService.referenceMonth();
     }
 
     @Get(':id')

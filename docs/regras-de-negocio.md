@@ -122,6 +122,23 @@ Topo da aba Faturas: uma linha por cartão e o total geral.
 - Exemplo (hoje 30/11, limite 5.000,00): novembro 800,00 (paga), dezembro 1.000,00, janeiro 300,00,
   fevereiro 200,00 (parcela), outubro 400,00 (já venceu). Disponível = 5.000 − (1.000 + 300 + 200) = 3.500,00.
 
+### Ciclo atual (`GET /credit-cards/bills/reference-month`)
+
+O mês que o front abre por padrão (e o botão "Ciclo atual" do seletor de mês) não é o do calendário, e sim
+o do ciclo das faturas (`credit-cards/service/reference-month.ts`, funções puras):
+
+1. **Faturas abertas**: para cada cartão ativo, a fatura que recebe as compras de hoje (sem o ciclo
+   configurado, a do mês que vem). Vale a mais adiantada entre os cartões.
+2. Se alguma fatura do **mês anterior** a esse (as que acabaram de fechar) tem o que pagar e não está
+   paga, o ciclo atual é esse mês anterior; senão, é o das faturas abertas.
+3. Fatura sem compras (ou só com estornos) não tem o que pagar: não segura o ciclo. Faturas mais antigas
+   sem pagar não contam. Sem cartão ativo, o ciclo atual é o mês de hoje.
+
+Exemplo: em 28/11 todos os cartões já fecharam a fatura de dezembro e as compras de hoje vão para
+janeiro. Com alguma fatura de dezembro sem pagar, o ciclo atual é **dezembro**; com todas pagas,
+**janeiro**. Nunca novembro. Um cartão que fecha depois (fatura de dezembro ainda aberta, com compras)
+também segura dezembro.
+
 ## Resumo (`summary`)
 
 Fórmulas em `summary/service/summary.calculator.ts` (funções puras, em centavos):

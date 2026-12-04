@@ -507,4 +507,60 @@ describe('CreditCardService', () => {
             });
         });
     });
+
+    describe('ciclo atual (referenceMonth)', () => {
+        const month = (value: string): Date => day(`${value}-01`);
+        /** Fecha dia 24 do mês anterior e vence dia 1: em 28/11 a de dezembro fechou e a de janeiro está aberta. */
+        const seedC6 = () => repository.seed({ name: 'C6', bank: 'C6', dueDay: 1, bestPurchaseDay: 25 });
+        const paid = { paidAt: new Date('2026-11-27T10:00:00.000Z'), paidAmountCents: 100_000n };
+
+        beforeEach(() => {
+            jest.useFakeTimers({ now: new Date('2026-11-28T15:00:00.000Z'), doNotFake: ['nextTick', 'setImmediate'] });
+        });
+
+        afterEach(() => {
+            jest.useRealTimers();
+        });
+
+        it('sem cartão ativo: o mês de hoje', async () => {
+            repository.seed({ name: 'Antigo', active: false });
+
+            await expect(service.referenceMonth()).resolves.toEqual({ month: '2026-11' });
+        });
+
+        it('fatura que acabou de fechar sem pagar: o mês dela; paga, o das abertas; novembro sem pagar não conta', async () => {
+            const c6 = seedC6();
+            repository.billTotals.push(
+                { cardId: c6.id, month: month('2026-11'), totalCents: 50_000n },
+                { cardId: c6.id, month: month('2026-12'), totalCents: 100_000n }
+            );
+
+            await expect(service.referenceMonth()).resolves.toEqual({ month: '2026-12' });
+
+            await repository.savePayment(c6.id, month('2026-12'), paid);
+
+            await expect(service.referenceMonth()).resolves.toEqual({ month: '2027-01' });
+        });
+
+        it('cartão sem o ciclo configurado: a fatura de dezembro só pesa se tiver compras', async () => {
+            const c6 = seedC6();
+            const upload = repository.seed({ name: 'Neon', bank: 'NEON' });
+            await repository.savePayment(c6.id, month('2026-12'), paid);
+
+            await expect(service.referenceMonth()).resolves.toEqual({ month: '2027-01' });
+
+            repository.billTotals.push({ cardId: upload.id, month: month('2026-12'), totalCents: 12_000n });
+
+            await expect(service.referenceMonth()).resolves.toEqual({ month: '2026-12' });
+        });
+
+        it('cartão que fecha depois, com a fatura de dezembro ainda aberta e com compras: dezembro', async () => {
+            const c6 = seedC6();
+            const nubank = repository.seed({ name: 'Nubank', dueDay: 10, bestPurchaseDay: 3 });
+            await repository.savePayment(c6.id, month('2026-12'), paid);
+            repository.billTotals.push({ cardId: nubank.id, month: month('2026-12'), totalCents: 8_000n });
+
+            await expect(service.referenceMonth()).resolves.toEqual({ month: '2026-12' });
+        });
+    });
 });

@@ -9,6 +9,7 @@ import {
     CreditCardBillsSummaryResponse,
     CreditCardBillStatusResponse,
     CreditCardBillSummaryItem,
+    CreditCardReferenceMonthResponse,
     CreditCardResponse,
     CreditCardSyncResponse,
     ListCreditCardBillsDto,
@@ -20,6 +21,7 @@ import { CardBillTotal, CreditCardRepository, CreditCardSyncState } from '../rep
 import { BillTiming, isBillClosed, resolveBillStatus } from './bill-status.js';
 import { addDays, BillingCalendar, BillSchedule, dayInMonth, monthOf } from './billing-calendar.js';
 import { todayInBrazil } from './brazil-time.js';
+import { latestOpenMonth, resolveReferenceMonth } from './reference-month.js';
 
 const MAX_BILLS = 24;
 
@@ -248,6 +250,45 @@ export class CreditCardService {
         });
 
         return { month: formatMonth(billMonth), total: formatAmountCents(totalCents), cards: items };
+    }
+
+    /**
+     * Ciclo atual (o mês que as telas abrem por padrão): o das faturas que acabaram de fechar enquanto
+     * alguma tiver o que pagar sem estar paga; depois, o das faturas abertas. Sem cartão ativo, o mês de hoje.
+     */
+    public async referenceMonth(): Promise<CreditCardReferenceMonthResponse> {
+        const today = todayInBrazil();
+        const cards = await this.creditCardRepository.findAll();
+        const bills = await this.creditCardRepository.findBillsOfCards(cards.map(card => card.id));
+        const billsOf = (card: CreditCard): CardBill[] => bills.filter(bill => bill.cardId === card.id);
+        const openMonth = latestOpenMonth(cards.map(card => this.openBillMonth(card, billsOf(card), today)));
+
+        if (openMonth === null) {
+            return { month: formatMonth(monthOf(today)) };
+        }
+
+        const previous = addMonths(openMonth, -1);
+        const totals = await this.creditCardRepository.sumBillTotals({ month: previous });
+        const previousBills = cards.map(card => {
+            const cardBills = billsOf(card);
+            const stored = cardBills.find(bill => bill.month.getTime() === previous.getTime());
+
+            return {
+                status: resolveBillStatus({ ...this.billTiming(card, previous, cardBills), paidAt: stored?.paidAt ?? null }, today),
+                totalCents: totals.find(total => total.cardId === card.id)?.totalCents ?? 0n
+            };
+        });
+
+        return { month: formatMonth(resolveReferenceMonth(openMonth, previousBills)) };
+    }
+
+    /** Fatura que recebe as compras de hoje. Sem o ciclo configurado, a fatura fecha quando chega o mês do vencimento. */
+    private openBillMonth(card: CreditCard, bills: CardBill[], today: Date): Date {
+        if (card.dueDay !== null && card.bestPurchaseDay !== null) {
+            return new BillingCalendar({ dueDay: card.dueDay, bestPurchaseDay: card.bestPurchaseDay }, bills).billMonthOf(today);
+        }
+
+        return addMonths(monthOf(today), 1);
     }
 
     /**

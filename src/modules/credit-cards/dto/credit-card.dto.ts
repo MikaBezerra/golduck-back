@@ -256,3 +256,13 @@ export class CreditCardBillsSummaryResponse {
     @ApiProperty({ type: () => [CreditCardBillSummaryItem], description: 'Cartões ativos e os inativos com compras no mês, por nome' })
     public cards!: CreditCardBillSummaryItem[];
 }
+
+/** Ciclo atual: o mês que as telas mensais abrem por padrão. */
+export class CreditCardReferenceMonthResponse {
+    @ApiProperty({
+        ...MONTH_PROPERTY,
+        description: 'Mês das faturas que acabaram de fechar enquanto alguma tiver o que pagar sem estar paga; '
+            + 'depois, o das faturas abertas. Sem cartão ativo, o mês de hoje'
+    })
+    public month!: string;
+}
